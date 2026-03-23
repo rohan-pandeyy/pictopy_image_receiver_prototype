@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PictoPy - Shared Album</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-sans: Inter, sans-serif;
+      --radius-sm: 0.375rem;
+      --radius: 0.675rem;
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.3211 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.3211 0 0);
+      --primary: oklch(0.6231 0.188 259.8145);
+      --primary-foreground: oklch(1 0 0);
+      --secondary: oklch(0.967 0.0029 264.5419);
+      --secondary-foreground: oklch(0.4461 0.0263 256.8018);
+      --muted: oklch(0.9846 0.0017 247.8389);
+      --muted-foreground: oklch(0.551 0.0234 264.3637);
+      --border: oklch(0.9276 0.0058 264.5313);
+      --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 2px 4px -1px hsl(0 0% 0% / 0.1);
+      --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 4px 6px -1px hsl(0 0% 0% / 0.1);
+    }
+
+    html.dark {
+      --background: oklch(0.2046 0 0);
+      --foreground: oklch(0.9219 0 0);
+      --card: oklch(0.2686 0 0);
+      --card-foreground: oklch(0.9219 0 0);
+      --secondary: oklch(0.2686 0 0);
+      --secondary-foreground: oklch(0.9219 0 0);
+      --muted: oklch(0.2686 0 0);
+      --muted-foreground: oklch(0.7155 0 0);
+      --border: oklch(0.3715 0 0);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--background);
+      color: var(--foreground);
+      line-height: 1.5;
+    }
+
+    img { display: block; }
+
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      background: rgba(255, 255, 255, 0.92);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1rem;
+    }
+
+    html.dark .header-bar { background: rgba(32, 32, 32, 0.92); }
+
+    .header-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--foreground);
+      white-space: nowrap;
+    }
+
+    .brand img { width: 1.75rem; height: 1.75rem; flex-shrink: 0; }
+    .brand .brand-primary { color: var(--primary); }
+
+    .brand-count {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--foreground);
+      white-space: nowrap;
+    }
+
+    .title-desktop {
+      pointer-events: none;
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(52vw, 40rem);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: center;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--foreground);
+      display: none;
+    }
+
+    .controls {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .icon-btn, .action-btn, .download-link {
+      border: 0;
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+      transition: opacity 200ms, background-color 200ms, box-shadow 200ms, color 200ms;
+    }
+
+    .icon-btn {
+      width: 2.25rem;
+      height: 2.25rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--foreground);
+      background: transparent;
+    }
+
+    #themeIcon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+
+    #themeIcon svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .icon-btn:hover { background: var(--secondary); }
+
+    .download-link, .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.875rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .download-link.primary, .action-btn.primary {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+
+    .download-link.secondary, .action-btn.secondary {
+      background: transparent;
+      color: var(--foreground);
+      border: 1px solid var(--border);
+    }
+
+    .download-link:disabled, .action-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+      box-shadow: none;
+    }
+
+    .download-link:hover, .action-btn:hover { opacity: 0.92; box-shadow: var(--shadow-md); }
+    .download-link.secondary:hover, .action-btn.secondary:hover { background: var(--secondary); box-shadow: none; }
+
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 0.5rem);
+      right: 0;
+      width: 9rem;
+      background: var(--card);
+      color: var(--card-foreground);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      box-shadow: var(--shadow-lg);
+      padding: 0.25rem;
+      z-index: 30;
+    }
+
+    .dropdown button {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border: 0;
+      background: transparent;
+      color: var(--foreground);
+      text-align: left;
+      border-radius: 0.375rem;
+      cursor: pointer;
+    }
+
+    .dropdown button:hover { background: var(--secondary); }
+    .dropdown button.active { background: var(--primary); color: var(--primary-foreground); }
+
+    .mobile-title {
+      display: block;
+      margin-top: 0.5rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--foreground);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .meta-bar {
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+      color: var(--muted-foreground);
+      border-bottom: 1px solid var(--border);
+      background: var(--background);
+    }
+
+    .meta-bar .strong { color: var(--foreground); font-weight: 500; }
+    .meta-bar .muted { color: var(--muted-foreground); }
+
+    .gallery {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem;
+    }
+
+    .thumbnail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
+      gap: 1rem;
+    }
+
+    .thumb-card {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      border-radius: var(--radius);
+      background: var(--card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 200ms ease, box-shadow 150ms ease;
+    }
+
+    .thumb-card:hover { box-shadow: var(--shadow-md); }
+    .thumb-card img { width: 100%; height: 100%; object-fit: cover; transition: transform 300ms ease; }
+    .thumb-card:hover img { transform: scale(1.05); }
+
+    .thumb-card .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      transition: opacity 200ms;
+      z-index: 2;
+    }
+
+    .thumb-card:hover .overlay { opacity: 1; }
+
+    .thumb-card .selection-dim {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.2);
+      z-index: 3;
+    }
+
+    .selection-badge {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      width: 1.75rem;
+      height: 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 0.375rem;
+      border: 2px solid rgba(255,255,255,0.6);
+      background: rgba(107, 114, 128, 0.5);
+      z-index: 4;
+    }
+
+    .selection-badge.selected {
+      border-color: var(--primary-foreground);
+      background: var(--primary);
+    }
+
+    .selection-badge svg {
+      width: 1rem;
+      height: 1rem;
+      color: var(--primary-foreground);
+    }
+
+    .selection-highlight {
+      position: absolute;
+      inset: 0;
+      border: 2px solid var(--primary);
+      border-radius: var(--radius);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .skeleton {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, var(--muted) 25%, var(--secondary) 50%, var(--muted) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease-in-out infinite;
+      z-index: 1;
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      background: rgba(0, 0, 0, 0.9);
+    }
+
+    .lightbox.active { display: flex; }
+
+    .lightbox-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+    }
+
+    .lightbox-counter { color: rgba(255,255,255,0.92); font-size: 0.875rem; font-weight: 500; }
+
+    .lightbox-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .lightbox-stage {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .lightbox-image {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .lightbox-arrow {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 4.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      background: transparent;
+      color: white;
+      cursor: pointer;
+      z-index: 3;
+    }
+
+    .lightbox-arrow.left { left: 0; }
+    .lightbox-arrow.right { right: 0; }
+
+    .lightbox-arrow .inner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.75rem;
+      border-radius: 9999px;
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+
+    .lightbox-arrow:hover .inner { background: rgba(0,0,0,0.6); box-shadow: var(--shadow-lg); }
+
+    .filmstrip-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.6);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      padding: 0.75rem;
+      z-index: 3;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(1rem);
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease, visibility 0s linear 180ms;
+    }
+
+    .filmstrip-wrap.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+      pointer-events: auto;
+      transition-delay: 0s;
+    }
+
+    .filmstrip-hotzone {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: min(22vh, 11rem);
+      z-index: 2;
+      cursor: default;
+    }
+
+    .filmstrip {
+      display: flex;
+      gap: 0.5rem;
+      width: max-content;
+      margin: 0 auto;
+      overflow-x: auto;
+      scroll-behavior: smooth;
+    }
+
+    .filmstrip::-webkit-scrollbar { display: none; }
+
+    .filmstrip-thumb {
+      flex: 0 0 auto;
+      width: 7rem;
+      height: 5rem;
+      border-radius: 0.5rem;
+      overflow: hidden;
+      cursor: pointer;
+      opacity: 0.65;
+      border: 2px solid transparent;
+      transition: opacity 200ms, transform 200ms, border-color 200ms;
+    }
+
+    .filmstrip-thumb:hover { opacity: 1; transform: scale(1.05); }
+    .filmstrip-thumb.active { opacity: 1; border-color: #4088fa; }
+    .filmstrip-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+    @media (max-width: 640px) {
+      .thumbnail-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.25rem;
+      }
+
+      .header-row { gap: 0.75rem; }
+      .controls { gap: 0.35rem; }
+      .download-link { padding: 0.45rem 0.7rem; }
+      .brand { font-size: 1rem; }
+      .brand img { width: 1.5rem; height: 1.5rem; }
+      .filmstrip-thumb { width: 4.5rem; height: 4.5rem; }
+    }
+
+    @media (min-width: 641px) and (max-width: 1023px) {
+      .thumbnail-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    @media (min-width: 1024px) {
+      .thumbnail-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+      .title-desktop { display: block; }
+      .mobile-title { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    const MOCK_SHARE = {
+      valid: true,
+      album_name: 'Winter Hike 2025',
+      owner_name: 'Rohan Pandey',
+      allow_download: true,
+      images: [
+        { id: 'img-001', filename: 'DSC_0001.jpg', thumb_url: 'https://picsum.photos/seed/hike1/400/300', full_url: 'https://picsum.photos/seed/hike1/1920/1080' },
+        { id: 'img-002', filename: 'DSC_0002.jpg', thumb_url: 'https://picsum.photos/seed/hike2/400/300', full_url: 'https://picsum.photos/seed/hike2/1920/1080' },
+        { id: 'img-003', filename: 'DSC_0003.jpg', thumb_url: 'https://picsum.photos/seed/hike3/400/300', full_url: 'https://picsum.photos/seed/hike3/1920/1080' },
+        { id: 'img-004', filename: 'DSC_0004.jpg', thumb_url: 'https://picsum.photos/seed/hike4/400/400', full_url: 'https://picsum.photos/seed/hike4/1920/1080' },
+        { id: 'img-005', filename: 'DSC_0005.jpg', thumb_url: 'https://picsum.photos/seed/hike5/300/400', full_url: 'https://picsum.photos/seed/hike5/1080/1920' },
+        { id: 'img-006', filename: 'DSC_0006.jpg', thumb_url: 'https://picsum.photos/seed/hike6/400/300', full_url: 'https://picsum.photos/seed/hike6/1920/1080' },
+        { id: 'img-007', filename: 'DSC_0007.jpg', thumb_url: 'https://picsum.photos/seed/hike7/300/400', full_url: 'https://picsum.photos/seed/hike7/1080/1920' },
+        { id: 'img-008', filename: 'DSC_0008.jpg', thumb_url: 'https://picsum.photos/seed/hike8/400/300', full_url: 'https://picsum.photos/seed/hike8/1920/1080' },
+        { id: 'img-009', filename: 'DSC_0009.jpg', thumb_url: 'https://picsum.photos/seed/hike9/400/300', full_url: 'https://picsum.photos/seed/hike9/1920/1080' },
+        { id: 'img-010', filename: 'DSC_0010.jpg', thumb_url: 'https://picsum.photos/seed/hike10/400/300', full_url: 'https://picsum.photos/seed/hike10/1920/1080' },
+        { id: 'img-011', filename: 'DSC_0011.jpg', thumb_url: 'https://picsum.photos/seed/hike11/400/300', full_url: 'https://picsum.photos/seed/hike11/1920/1080' },
+        { id: 'img-012', filename: 'DSC_0012.jpg', thumb_url: 'https://picsum.photos/seed/hike12/400/300', full_url: 'https://picsum.photos/seed/hike12/1920/1080' }
+      ]
+    };
+
+    const state = {
+      lightboxOpen: false,
+      selectedImageIndex: 0,
+      theme: 'auto',
+      systemPrefersDark: false,
+      showThemeMenu: false,
+      isSelectionMode: false,
+      showFilmstrip: false,
+      selectedImageIds: new Set(),
+      loadedImages: new Set(),
+      thumbnailButtons: []
+    };
+
+    function formatExpiryText() {
+      const date = new Date();
+      date.setMinutes(date.getMinutes() + 30);
+      const datePart = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const timePart = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+      return `${datePart} ${timePart}`;
+    }
+
+    function resolveTheme() {
+      if (state.theme === 'dark') return true;
+      if (state.theme === 'light') return false;
+      return state.systemPrefersDark;
+    }
+
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', resolveTheme());
+      renderThemeIcon();
+    }
+
+    function renderThemeIcon() {
+      const iconWrap = document.getElementById('themeIcon');
+      if (!iconWrap) return;
+      iconWrap.innerHTML = resolveTheme()
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 1 0 9 9 9 9 0 1 1-9-9Z"></path></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>';
+    }
+
+    function getThemeIconMarkup() {
+      return resolveTheme()
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 1 0 9 9 9 9 0 1 1-9-9Z"></path></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>';
+    }
+
+    function closeMenusOnOutsideClick(event) {
+      const themeMenu = document.getElementById('themeMenu');
+      if (themeMenu && !themeMenu.contains(event.target) && !event.target.closest('#themeToggle')) {
+        state.showThemeMenu = false;
+        render();
+      }
+    }
+
+    function updateCurrentImage() {
+      const img = MOCK_SHARE.images[state.selectedImageIndex];
+      const lbImage = document.getElementById('lbImage');
+      const lbCounter = document.getElementById('lbCounter');
+      const downloadImageBtn = document.getElementById('downloadImageBtn');
+      if (lbImage) {
+        lbImage.src = img.full_url;
+        lbImage.alt = img.filename;
+      }
+      if (lbCounter) lbCounter.textContent = `${state.selectedImageIndex + 1} / ${MOCK_SHARE.images.length}`;
+      if (downloadImageBtn) downloadImageBtn.setAttribute('href', img.full_url);
+      if (downloadImageBtn) downloadImageBtn.setAttribute('download', img.filename);
+
+      document.querySelectorAll('.filmstrip-thumb').forEach((thumb, idx) => thumb.classList.toggle('active', idx === state.selectedImageIndex));
+      const activeThumb = document.querySelector('.filmstrip-thumb.active');
+      if (activeThumb) activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+
+    function openLightbox(index) {
+      state.selectedImageIndex = index;
+      state.lightboxOpen = true;
+      render();
+      updateCurrentImage();
+    }
+
+    function closeLightbox() {
+      state.lightboxOpen = false;
+      render();
+    }
+
+    function toggleSelection(imageId) {
+      if (state.selectedImageIds.has(imageId)) state.selectedImageIds.delete(imageId);
+      else state.selectedImageIds.add(imageId);
+      render();
+    }
+
+    function exitSelectionMode() {
+      state.isSelectionMode = false;
+      state.selectedImageIds = new Set();
+      render();
+    }
+
+    function downloadAll() {
+      MOCK_SHARE.images.forEach((img) => window.open(img.full_url, '_blank'));
+    }
+
+    function downloadSelected() {
+      MOCK_SHARE.images.forEach((img) => {
+        if (state.selectedImageIds.has(img.id)) window.open(img.full_url, '_blank');
+      });
+    }
+
+    function downloadCurrentImage() {
+      const img = MOCK_SHARE.images[state.selectedImageIndex];
+      window.open(img.full_url, '_blank');
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      const selectionCount = `${state.selectedImageIds.size} selected`;
+      const themeIsDark = resolveTheme();
+      const downloadLabel = state.isSelectionMode ? 'Download Selected' : 'Download All';
+      const downloadDisabled = state.isSelectionMode && state.selectedImageIds.size === 0;
+      const expiryText = formatExpiryText();
+
+      app.innerHTML = `
+        <div class="app">
+          <header class="header-bar">
+            <div class="header-row">
+              <div class="brand">
+                ${state.isSelectionMode
+                  ? `<span class="brand-count">${selectionCount}</span>`
+                  : `<img src="https://aossie-org.github.io/PictoPy/assets/favicon.png" alt="PictoPy logo"><span>PictoPy</span>`}
+              </div>
+
+              <div class="title-desktop">${MOCK_SHARE.album_name}</div>
+
+              <div class="controls">
+                <div style="position:relative;">
+                  <button id="themeToggle" class="icon-btn" type="button" aria-label="Theme" title="Theme">
+                    <span id="themeIcon">${getThemeIconMarkup()}</span>
+                  </button>
+                  ${state.showThemeMenu ? `
+                    <div id="themeMenu" class="dropdown" role="menu" aria-label="Theme menu">
+                      <button type="button" class="${state.theme === 'auto' ? 'active' : ''}" data-theme="auto">System</button>
+                      <button type="button" class="${state.theme === 'light' ? 'active' : ''}" data-theme="light">Light</button>
+                      <button type="button" class="${state.theme === 'dark' ? 'active' : ''}" data-theme="dark">Dark</button>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <button id="selectToggle" class="action-btn secondary" type="button">${state.isSelectionMode ? 'Cancel' : 'Select'}</button>
+
+                <a
+                  id="downloadAllBtn"
+                  class="download-link primary"
+                  href="#"
+                  role="button"
+                  aria-disabled="${downloadDisabled ? 'true' : 'false'}"
+                  ${downloadDisabled ? 'tabindex="-1"' : ''}
+                  style="${downloadDisabled ? 'pointer-events:none;background:var(--muted);color:var(--muted-foreground);box-shadow:none;' : ''}"
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  ${downloadLabel}
+                </a>
+              </div>
+            </div>
+            <div class="mobile-title">${MOCK_SHARE.album_name}</div>
+          </header>
+
+          <div class="meta-bar">
+            <span class="muted">Shared by</span> <span class="strong">${MOCK_SHARE.owner_name}</span>
+            <span class="muted"> · </span>
+            <span class="strong">${MOCK_SHARE.images.length} photos</span>
+            <span class="muted"> · </span>
+            <span class="muted">Expires</span> <span class="strong">${expiryText}</span>
+          </div>
+
+          <main class="gallery">
+            <div class="thumbnail-grid" id="thumbnailGrid">
+              ${MOCK_SHARE.images.map((img, index) => {
+                const isSelected = state.selectedImageIds.has(img.id);
+                return `
+                  <div class="thumb-card ${state.isSelectionMode && isSelected ? 'selected-card' : ''}" data-index="${index}">
+                    <div class="skeleton"></div>
+                    <img data-src="${img.thumb_url}" alt="${img.filename}">
+                    ${!state.isSelectionMode ? `<div class="overlay"></div>` : `<div class="selection-dim"></div>`}
+                    ${state.isSelectionMode ? `
+                      <div class="selection-badge ${isSelected ? 'selected' : ''}">
+                        ${isSelected ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
+                      </div>
+                      ${isSelected ? '<div class="selection-highlight"></div>' : ''}
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </main>
+
+          <section id="lightbox" class="lightbox ${state.lightboxOpen ? 'active' : ''}">
+            <div class="lightbox-header">
+              <div id="lbCounter" class="lightbox-counter">${state.selectedImageIndex + 1} / ${MOCK_SHARE.images.length}</div>
+              <div class="lightbox-controls">
+                <a id="downloadImageBtn" class="download-link primary" href="${MOCK_SHARE.images[state.selectedImageIndex].full_url}" download="${MOCK_SHARE.images[state.selectedImageIndex].filename}">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  Download Image
+                </a>
+                <button id="closeLightbox" class="icon-btn" type="button" aria-label="Close lightbox" title="Close lightbox" style="color:#fff;">
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="lightbox-stage" id="lightboxStage">
+              <button id="prevImage" class="lightbox-arrow left" type="button" aria-label="Previous image" title="Previous image">
+                <div class="inner">
+                  <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </div>
+              </button>
+
+              <img id="lightboxImage" class="lightbox-image" alt="">
+
+              <button id="nextImage" class="lightbox-arrow right" type="button" aria-label="Next image" title="Next image">
+                <div class="inner">
+                  <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+              </button>
+
+              <div class="filmstrip-hotzone" id="filmstripHotzone" aria-hidden="true"></div>
+              <div class="filmstrip-wrap ${state.showFilmstrip ? 'visible' : ''}" id="filmstripWrap">
+                <div class="filmstrip" id="filmstrip">
+                  ${MOCK_SHARE.images.map((img, index) => `
+                    <button class="filmstrip-thumb ${index === state.selectedImageIndex ? 'active' : ''}" data-index="${index}" type="button" aria-label="Show ${img.filename}" title="Show ${img.filename}">
+                      <img src="${img.thumb_url}" alt="${img.filename}">
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+
+      applyTheme();
+      bindEvents();
+      hydrateLazyImages();
+      if (state.lightboxOpen) updateCurrentImage();
+    }
+
+    function bindEvents() {
+      document.getElementById('themeToggle')?.addEventListener('click', (event) => {
+        event.stopPropagation();
+        state.showThemeMenu = !state.showThemeMenu;
+        render();
+      });
+
+      document.querySelectorAll('[data-theme]').forEach((button) => {
+        button.addEventListener('click', () => {
+          state.theme = button.getAttribute('data-theme');
+          state.showThemeMenu = false;
+          applyTheme();
+          render();
+        });
+      });
+
+      document.getElementById('selectToggle')?.addEventListener('click', () => {
+        if (state.isSelectionMode) {
+          exitSelectionMode();
+          return;
+        }
+        state.isSelectionMode = true;
+        render();
+      });
+
+      const downloadAllBtn = document.getElementById('downloadAllBtn');
+      if (downloadAllBtn) {
+        downloadAllBtn.addEventListener('click', (event) => {
+          if (state.isSelectionMode) {
+            event.preventDefault();
+            if (state.selectedImageIds.size > 0) downloadSelected();
+          } else {
+            event.preventDefault();
+            downloadAll();
+          }
+        });
+      }
+
+      document.querySelectorAll('.thumb-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          const index = Number(card.getAttribute('data-index'));
+          if (state.isSelectionMode) {
+            toggleSelection(MOCK_SHARE.images[index].id);
+          } else {
+            openLightbox(index);
+          }
+        });
+      });
+
+      document.getElementById('closeLightbox')?.addEventListener('click', closeLightbox);
+      document.getElementById('prevImage')?.addEventListener('click', () => {
+        state.selectedImageIndex = (state.selectedImageIndex - 1 + MOCK_SHARE.images.length) % MOCK_SHARE.images.length;
+        updateCurrentImage();
+      });
+      document.getElementById('nextImage')?.addEventListener('click', () => {
+        state.selectedImageIndex = (state.selectedImageIndex + 1) % MOCK_SHARE.images.length;
+        updateCurrentImage();
+      });
+
+      document.querySelectorAll('.filmstrip-thumb').forEach((thumb) => {
+        thumb.addEventListener('click', () => {
+          state.selectedImageIndex = Number(thumb.getAttribute('data-index'));
+          updateCurrentImage();
+        });
+      });
+
+      const setFilmstripVisible = (visible) => {
+        if (state.showFilmstrip === visible) return;
+        state.showFilmstrip = visible;
+        render();
+      };
+
+      const lightboxStage = document.getElementById('lightboxStage');
+      lightboxStage?.addEventListener('pointermove', (event) => {
+        const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+        const revealThreshold = Math.min(180, Math.max(120, viewportHeight * 0.18));
+        const isNearBottom = event.clientY >= viewportHeight - revealThreshold;
+        setFilmstripVisible(isNearBottom);
+      });
+
+      lightboxStage?.addEventListener('pointerleave', () => setFilmstripVisible(false));
+      document.getElementById('filmstripWrap')?.addEventListener('pointerenter', () => setFilmstripVisible(true));
+      document.getElementById('filmstripWrap')?.addEventListener('pointerleave', () => setFilmstripVisible(false));
+
+      document.addEventListener('click', closeMenusOnOutsideClick);
+
+      document.addEventListener('keydown', (event) => {
+        if (!state.lightboxOpen) return;
+        if (event.key === 'Escape') closeLightbox();
+        if (event.key === 'ArrowLeft') document.getElementById('prevImage')?.click();
+        if (event.key === 'ArrowRight') document.getElementById('nextImage')?.click();
+      }, { once: false });
+    }
+
+    function hydrateLazyImages() {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const img = entry.target.querySelector('img[data-src]');
+          if (img && img.dataset.src) {
+            img.src = img.dataset.src;
+            img.removeAttribute('data-src');
+            img.onload = () => {
+              state.loadedImages.add(img.alt);
+              entry.target.querySelector('.skeleton')?.remove();
+            };
+          }
+          observer.unobserve(entry.target);
+        });
+      }, { rootMargin: '200px' });
+
+      document.querySelectorAll('.thumb-card').forEach((card) => observer.observe(card));
+    }
+
+    function updateCurrentImage() {
+      const img = MOCK_SHARE.images[state.selectedImageIndex];
+      const lightboxImage = document.getElementById('lightboxImage');
+      const counter = document.getElementById('lbCounter');
+      const downloadBtn = document.getElementById('downloadImageBtn');
+      if (lightboxImage) {
+        lightboxImage.src = img.full_url;
+        lightboxImage.alt = img.filename;
+      }
+      if (counter) counter.textContent = `${state.selectedImageIndex + 1} / ${MOCK_SHARE.images.length}`;
+      if (downloadBtn) {
+        downloadBtn.href = img.full_url;
+        downloadBtn.setAttribute('download', img.filename);
+      }
+      document.querySelectorAll('.filmstrip-thumb').forEach((thumb, idx) => thumb.classList.toggle('active', idx === state.selectedImageIndex));
+      const activeThumb = document.querySelector('.filmstrip-thumb.active');
+      if (activeThumb) activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+
+    window.openLightbox = openLightbox;
+    window.closeLightbox = closeLightbox;
+
+    function exitSelectionMode() {
+      state.isSelectionMode = false;
+      state.selectedImageIds = new Set();
+      render();
+    }
+
+    render();
+
+    window.addEventListener('matchMediaChange', applyTheme);
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    state.systemPrefersDark = mediaQuery.matches;
+    applyTheme();
+    mediaQuery.addEventListener('change', () => {
+      state.systemPrefersDark = mediaQuery.matches;
+      if (state.theme === 'auto') applyTheme();
+      renderThemeIcon();
+    });
+  </script>
+</body>
+</html>
